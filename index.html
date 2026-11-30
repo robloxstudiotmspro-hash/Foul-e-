@@ -224,7 +224,7 @@ const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='foulee-v1';
-const DEF={week:1,cur:[],hist:[],voice:true,beep:true,brief:false,music:false,trail:false,name:'',onb:false,msg:'',force:'',badges:[],log:{},tests:[],gps:true,ghost:true,best:[],shoes:[],shoe:null,goal:null,races:[],friends:{},loc:null,recapSeen:'',orsKey:'',favs:[],days:null,coach:'doux',ice:{},preflight:true,dynWarm:true,pauseAsked:'',raidStart:null};
+const DEF={week:1,cur:[],hist:[],voice:true,beep:true,brief:false,music:false,trail:false,name:'',onb:false,msg:'',force:'',badges:[],log:{},tests:[],gps:true,ghost:true,best:[],shoes:[],shoe:null,goal:null,races:[],friends:{},loc:null,recapSeen:'',orsKey:'',favs:[],days:null,coach:'doux',ice:{},preflight:true,dynWarm:true,pauseAsked:'',raidStart:null,autoRoute:true};
 const fresh=()=>JSON.parse(JSON.stringify(DEF));
 let S;
 try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=fresh()}
@@ -896,6 +896,7 @@ function settingsSheet(){
  ${tg('sGhost',S.ghost,'Fantôme','À chaque km, compare-toi à ton meilleur temps')}
  ${tg('sDyn',S.dynWarm,'Échauffement dynamique','Montées de genoux, talons-fesses… dès la phase 2')}
  ${tg('sPre',S.preflight,'Écran avant départ','Checklist, parcours, tapis et prévenir un proche')}
+ ${tg('sAuto',S.autoRoute,'Parcours à chaque séance','Le coach te propose automatiquement 3 boucles avant chaque course')}
  <label>Personnalité du coach</label>${chips('coach',Object.entries(COACH).map(([k,v],i)=>[i,v.l]),Object.keys(COACH).indexOf(S.coach))}
  <label for="sOrs">Clé OpenRouteService (parcours guidés)</label><input id="sOrs" value="${esc(S.orsKey)}" placeholder="Colle ta clé ici" autocomplete="off" autocapitalize="off" spellcheck="false">
  <p class="small" style="margin:6px 0 0">Gratuite sur account.heigit.org (compte HeiGIT) → Dashboard. Elle reste sur ton téléphone.</p>
@@ -909,7 +910,7 @@ function settingsSheet(){
  <p class="small" style="margin-top:14px">Foulée version 5${navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
  <button class="btn red full" id="sClose" style="margin-top:6px">Fermer</button>`);
  const flip=(id,k,after)=>{$('#'+id).onclick=()=>{S[k]=!S[k];$('#'+id).classList.toggle('on',S[k]);save();after&&after()}};
- flip('sVoice','voice',()=>S.voice&&say('Voix du coach activée.'));flip('sBrief','brief');flip('sBeep','beep',()=>beep());flip('sMusic','music',audioMode);flip('sTrail','trail');flip('sGhost','ghost');flip('sDyn','dynWarm');flip('sPre','preflight');
+ flip('sVoice','voice',()=>S.voice&&say('Voix du coach activée.'));flip('sBrief','brief');flip('sBeep','beep',()=>beep());flip('sMusic','music',audioMode);flip('sTrail','trail');flip('sGhost','ghost');flip('sDyn','dynWarm');flip('sPre','preflight');flip('sAuto','autoRoute',()=>{if(S.autoRoute)S.preflight=true;save()});
  $('#sheet [data-g=coach]').addEventListener('change',()=>{S.coach=Object.keys(COACH)[chipVal('coach')]||'doux';save();say(CO().go+nm()+' !')});
  $('#sOrs').oninput=e=>{S.orsKey=e.target.value.trim();save()};
  $('#sIce').onclick=iceSheet;flip('sGps','gps',()=>{if(S.gps&&'geolocation' in navigator)try{navigator.geolocation.getCurrentPosition(()=>toast('GPS OK !'),e=>toast(e&&e.code===1?'Localisation refusée : vérifie les réglages de Safari':'GPS indisponible ici (voir Conseils → GPS)'),{enableHighAccuracy:true,timeout:15000})}catch(e){}});
@@ -981,7 +982,7 @@ function funSheet(){
 /* ---------- écran avant départ ---------- */
 let PRE=null;
 function preStart(sess,kind,idx,wk,mode,force){
- if(!S.preflight&&!force){closeSheet();startSession(prep(sess,mode),kind,idx,wk);return}
+ if(!S.preflight&&!force&&!(S.autoRoute&&S.orsKey&&kind==='course')){closeSheet();startSession(prep(sess,mode),kind,idx,wk);return}
  PRE={sess,kind,idx,wk,mode:mode||'',route:null,tread:false,target:sess.target||0};
  const hr=new Date().getHours(),night=hr>=18||hr<6;
  const items=['Eau (si plus de 45 min ou s’il fait chaud)','Casquette et crème solaire','Téléphone chargé',...(night?['Lampe frontale ou vêtement réfléchissant']:[]),'Chaussures bien lacées'];
@@ -996,6 +997,7 @@ function preStart(sess,kind,idx,wk,mode,force){
  $('#sheet [data-g=pw]').addEventListener('change',()=>{const v=chipVal('pw');PRE.tread=v===2;PRE.route=null;if(v===1)routePick($('#pRoute'),PRE.target&&!chipVal('pm')?PRE.target:distOf(prep(PRE.sess,['','express','light'][chipVal('pm')||0])));else $('#pRoute').innerHTML=''});
  $('#sheet [data-g=pm]').addEventListener('change',()=>{PRE.mode=['','express','light'][chipVal('pm')||0]});
  $('#pSms').onclick=()=>smsOut(prep(PRE.sess,PRE.mode));
+ if(S.autoRoute&&S.orsKey&&kind==='course'){const b=$('#sheet [data-g=pw] [data-v="1"]');if(b)setTimeout(()=>b.click(),0)}
  $('#pGo').onclick=()=>{if(chipVal('pw')===1&&!PRE.route){toast('Choisis un parcours ou passe en « Dehors »');return}const s=prep(PRE.sess,PRE.mode);closeSheet();startSession(s,PRE.kind,PRE.idx,PRE.wk,{route:PRE.route,tread:PRE.tread})};
 }
 
