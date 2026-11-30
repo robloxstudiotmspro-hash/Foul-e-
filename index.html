@@ -982,7 +982,7 @@ function funSheet(){
 let PRE=null;
 function preStart(sess,kind,idx,wk,mode,force){
  if(!S.preflight&&!force){closeSheet();startSession(prep(sess,mode),kind,idx,wk);return}
- PRE={sess,kind,idx,wk,mode:mode||'',route:null,tread:false};
+ PRE={sess,kind,idx,wk,mode:mode||'',route:null,tread:false,target:sess.target||0};
  const hr=new Date().getHours(),night=hr>=18||hr<6;
  const items=['Eau (si plus de 45 min ou s’il fait chaud)','Casquette et crème solaire','Téléphone chargé',...(night?['Lampe frontale ou vêtement réfléchissant']:[]),'Chaussures bien lacées'];
  openSheet(`<h2>${sess.mystery?'Séance mystère':esc(sess.title)}</h2>
@@ -993,7 +993,7 @@ function preStart(sess,kind,idx,wk,mode,force){
  <label>Checklist</label>${items.map((x,i)=>`<label class="check" style="margin:0;font-weight:400"><input type="checkbox" id="ck${i}">${esc(x)}</label>`).join('')}
  <button class="btn ghost full" id="pSms" style="margin-top:12px">Prévenir un proche que je pars courir</button>
  <button class="btn red full" id="pGo" style="margin-top:12px">C’est parti</button>`);
- $('#sheet [data-g=pw]').addEventListener('change',()=>{const v=chipVal('pw');PRE.tread=v===2;PRE.route=null;if(v===1)routePick($('#pRoute'),distOf(prep(PRE.sess,['','express','light'][chipVal('pm')||0])));else $('#pRoute').innerHTML=''});
+ $('#sheet [data-g=pw]').addEventListener('change',()=>{const v=chipVal('pw');PRE.tread=v===2;PRE.route=null;if(v===1)routePick($('#pRoute'),PRE.target&&!chipVal('pm')?PRE.target:distOf(prep(PRE.sess,['','express','light'][chipVal('pm')||0])));else $('#pRoute').innerHTML=''});
  $('#sheet [data-g=pm]').addEventListener('change',()=>{PRE.mode=['','express','light'][chipVal('pm')||0]});
  $('#pSms').onclick=()=>smsOut(prep(PRE.sess,PRE.mode));
  $('#pGo').onclick=()=>{if(chipVal('pw')===1&&!PRE.route){toast('Choisis un parcours ou passe en « Dehors »');return}const s=prep(PRE.sess,PRE.mode);closeSheet();startSession(s,PRE.kind,PRE.idx,PRE.wk,{route:PRE.route,tread:PRE.tread})};
@@ -1033,8 +1033,14 @@ async function routePick(box,dist){
  box.innerHTML='<p class="small">Je cherche ta position et je trace 3 boucles…</p>';
  let list=[];
  if(S.orsKey){
-  try{const pos=await here();const out=await Promise.allSettled([1,2,3].map(s=>orsLoop(pos,Math.max(1000,Math.min(40000,dist)),s+Math.floor(Math.random()*90))));
-   list=out.filter(o=>o.status==='fulfilled').map(o=>o.value);
+  try{const pos=await here(),tg=Math.max(1000,Math.min(40000,dist)),sd=Math.floor(Math.random()*90);
+   // le service dépasse souvent la longueur demandée : on demande plus court, puis on garde les boucles les plus proches
+   let out=await Promise.allSettled([.45,.55,.65,.5,.6,.75].map((f,j)=>orsLoop(pos,tg*f,sd+j)));
+   let ok=out.filter(o=>o.status==='fulfilled').map(o=>o.value);
+   if(ok.length&&!ok.some(r=>r.dist<=tg*1.3)){const more=await Promise.allSettled([.3,.35,.4].map((f,j)=>orsLoop(pos,tg*f,sd+10+j)));out=out.concat(more);ok=ok.concat(more.filter(o=>o.status==='fulfilled').map(o=>o.value))}
+   ok.sort((a,b)=>Math.abs(a.dist-tg)-Math.abs(b.dist-tg));
+   const seen=[];list=ok.filter(r=>{if(seen.some(d=>Math.abs(d-r.dist)<80))return false;seen.push(r.dist);return true}).slice(0,3);
+   if(list.length&&list[0].dist>tg*1.3)box.dataset.long='1';else delete box.dataset.long;
    const bad=out.find(o=>o.status==='rejected');
    if(!list.length&&bad)box.innerHTML=`<div class="warn">${bad.reason.message==='cle'?'Clé OpenRouteService refusée : vérifie-la dans les réglages (roue dentée).':bad.reason.message==='quota'?'Trop de demandes pour aujourd’hui, réessaie plus tard.':'Impossible de tracer un parcours (Internet ? GPS ?). Tu peux courir « Dehors » normalement.'}</div>`;
   }catch(e){box.innerHTML='<div class="warn">Position introuvable. Autorise la localisation pour Safari, et ouvre Foulée depuis ton propre lien.</div>'}
@@ -1046,7 +1052,7 @@ async function routePick(box,dist){
  <p class="small" style="margin-top:8px">Vérifie le tracé avant de partir : évite les routes sans trottoir, surtout la nuit. Itinéraires © openrouteservice.org · données © OpenStreetMap.</p>`;
  let L;try{L=await loadLeaflet()}catch(e){$('#pmap').innerHTML='<p class="small" style="padding:12px">Carte indisponible hors-ligne.</p>'}
  let line=null,grp=null;
- const show=i=>{const r=all[i];PRE.route=r;$('#rpInfo').textContent=(r.dist/1000).toFixed(1).replace('.',',')+' km'+(r.asc?' · dénivelé +'+r.asc+' m':'')+' · séance ≈ '+(dist/1000).toFixed(1).replace('.',',')+' km';
+ const show=i=>{const r=all[i];PRE.route=r;const gap=r.dist/dist;$('#rpInfo').innerHTML=esc((r.dist/1000).toFixed(1).replace('.',',')+' km'+(r.asc?' · dénivelé +'+r.asc+' m':'')+' · séance ≈ '+(dist/1000).toFixed(1).replace('.',',')+' km')+(gap>1.3?'<div class="warn">Cette boucle est plus longue que ta séance : quand le chrono s’arrête, rentre en marchant, ou choisis-en une autre.</div>':gap<.7?'<div class="warn">Boucle plus courte que la séance : tu pourras la refaire une 2e fois.</div>':'')+(r.asc>dist/1000*40?'<div class="warn">Ça grimpe pas mal (+'+r.asc+' m) : ralentis dans les montées, marcher est permis.</div>':'');
   if(!L||!PMAP)return;if(grp)grp.remove();line=L.polyline(r.coords.map(c=>[c[0],c[1]]),{color:'#d9452b',weight:5});grp=L.layerGroup([line,L.circleMarker([r.coords[0][0],r.coords[0][1]],{radius:7,color:'#fff',fillColor:'#2350ff',fillOpacity:1,weight:2})]).addTo(PMAP);PMAP.fitBounds(line.getBounds(),{padding:[20,20]})};
  if(L){PMAP=L.map('pmap',{zoomControl:false,attributionControl:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(PMAP)}
  show(0);
@@ -1058,7 +1064,7 @@ function guideSheet(){
  openSheet(`<h2>Parcours guidé</h2><p class="small">Choisis une distance : je te trace une boucle qui part d’ici et y revient, et je te guide à la voix.</p>
  ${chips('gk',[[3,'3 km'],[5,'5 km'],[8,'8 km'],[10,'10 km'],[15,'15 km']],5)}`);
  $('#sheet [data-g=gk]').addEventListener('change',()=>{const k=chipVal('gk')||5,b=baseSpeed(),mins=Math.round((k*1000-600*1.4)/b/60);
-  preStart({title:'Footing guidé '+k+' km',sub:'',tag:'libre',steps:[st('warm',5),st('easy',Math.max(5,mins)),st('cool',2)]},'course',-1,0,'',true);
+  preStart({title:'Footing guidé '+k+' km',sub:'',tag:'libre',target:k*1000,steps:[st('warm',5),st('easy',Math.max(5,mins)),st('cool',2)]},'course',-1,0,'',true);
   setTimeout(()=>{const b2=$('#sheet [data-g=pw] [data-v="1"]');if(b2)b2.click()},50)});
 }
 /* navigation pendant la course */
