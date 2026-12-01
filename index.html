@@ -174,8 +174,24 @@ nav button.on{color:var(--run);font-weight:600}
 .list li.tap{cursor:pointer}
 .warn{background:light-dark(#fff1ec,#2a1814);border:1px solid light-dark(#f5c7b8,#5a2a1f);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 .map{height:300px;border-radius:16px;overflow:hidden;margin:12px 0;background:var(--line);z-index:0}
-#rMap{height:150px;border-radius:14px;overflow:hidden;margin:8px 0;display:none}
-#rMap.on{display:block}
+#rMapW{position:relative;display:none;margin:8px 0}#rMapW.on{display:block}
+#rMap{height:170px;border-radius:14px;overflow:hidden;transition:height .25s}
+#rMapBig{position:absolute;top:8px;right:8px;z-index:500;background:#fff;color:#15100e;border-radius:10px;padding:0 14px;min-height:40px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#rMapCtl{display:none;position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:600;flex-direction:column;gap:10px}
+#rMapCtl button{width:54px;min-height:54px;border-radius:14px;background:#fff;color:#15100e;font:800 26px "Barlow Condensed",sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+#rMapCtl #rFullX{font-size:14px;font-family:Barlow,sans-serif}
+#rN{display:inline-block;color:#e0301e;transition:transform .35s linear}
+#run.full{padding-top:calc(env(safe-area-inset-top) + 8px)}
+#run.full #rMapW{position:fixed;inset:0;margin:0;z-index:0;overflow:hidden}
+#run.full #rMap{position:absolute;left:50%;top:50%;border-radius:0;transform:translate(-50%,-50%);transition:transform .35s linear}
+#run.full #rMapBig{display:none}#run.full #rMapCtl{display:flex}
+#run.full>*:not(#rMapW){position:relative;z-index:1}
+#run.full .strip,#run.full .desc,#run.full #rNext,#run.full .bar,#run.full #rBreath{display:none!important}
+#run.full>.row{background:rgba(21,16,14,.72);border-radius:14px;padding:6px 12px}
+#run.full .mid{flex:none;margin-top:8px;background:color-mix(in srgb,var(--stepc,#d9452b) 86%,transparent);border-radius:18px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#run.full .lab{font-size:30px!important}#run.full .time{font-size:72px!important;margin:0}
+#run.full #rGps{font-size:24px!important;margin:0}#run.full #rNav{font-size:20px}
+#run.full .rtools{margin-top:auto}#run.full .rtools button,#run.full .ctl button:not(.main){background:rgba(21,16,14,.78)}
 #rNav{font:800 22px "Barlow Condensed",sans-serif;min-height:0}
 .rtools{display:flex;gap:8px;margin-top:10px}.rtools button{flex:1;border-radius:12px;background:rgba(255,255,255,.18);font-weight:600;min-height:44px;font-size:15px}
 .check{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.check input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--run)}
@@ -187,7 +203,7 @@ nav button.on{color:var(--run);font-weight:600}
 .track{box-shadow:0 14px 30px -18px color-mix(in srgb,var(--run) 70%,#000)}
 body.sun{font-size:18px}body.sun #run .time{font-size:clamp(120px,40vw,200px)}body.sun #run .lab{font-size:clamp(52px,15vw,80px)}body.sun #run .desc{font-size:22px;opacity:1}body.sun .small{color:var(--ink)}
 #lock{position:fixed;inset:0;z-index:28;display:none;align-items:flex-end;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom) + 30px);background:rgba(0,0,0,.25)}
-#lock.on{display:flex}#lock button{background:#fff;color:#15100e;border-radius:99px;padding:0 26px;min-height:64px;font:800 22px "Barlow Condensed",sans-serif;position:relative;overflow:hidden}
+#lock.on{display:flex}#lock,#lock *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#lock button{background:#fff;color:#15100e;border-radius:99px;padding:0 26px;min-height:64px;font:800 22px "Barlow Condensed",sans-serif;position:relative;overflow:hidden}
 #lock button i{position:absolute;left:0;bottom:0;height:5px;background:var(--run);width:0}
 .ava{width:120px;height:150px;flex:none}.ava .lg1{animation:lg 0.7s ease-in-out infinite alternate;transform-origin:60px 92px}.ava .lg2{animation:lg 0.7s ease-in-out infinite alternate-reverse;transform-origin:60px 92px}.ava .ar1{animation:lg 0.7s ease-in-out infinite alternate-reverse;transform-origin:60px 58px}.ava .ar2{animation:lg 0.7s ease-in-out infinite alternate;transform-origin:60px 58px}.ava .bd{animation:bob .35s ease-in-out infinite alternate}
 @keyframes lg{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}@keyframes bob{to{transform:translateY(-3px)}}
@@ -224,14 +240,15 @@ body.sun{font-size:18px}body.sun #run .time{font-size:clamp(120px,40vw,200px)}bo
   <div class="desc" id="rDesc"></div>
   <div id="rNext" style="font-size:16px;opacity:.85;margin-top:6px"></div>
   <div id="rNav"></div>
-  <div id="rMap"></div>
   <div id="rBreath" class="breath" style="display:none"></div>
-  <div class="rtools"><button id="rCad">Cadence : off</button><button id="rLock">Verrouiller</button><button id="rSos">Urgence</button></div>
  </div>
+ <div id="rMapW"><div id="rMap"></div><button id="rMapBig">Carte plein écran</button>
+  <div id="rMapCtl"><button id="rZin" aria-label="Zoomer">+</button><button id="rZout" aria-label="Dézoomer">−</button><button id="rOri" aria-label="Orientation de la carte"><span id="rN">N</span></button><button id="rFullX">Réduire</button></div></div>
+ <div class="rtools"><button id="rCad">Cadence : off</button><button id="rLock">Verrouiller</button><button id="rSos">Urgence</button></div>
  <div class="ctl"><button id="rSkip">Passer</button><button class="main" id="rPause">Pause</button><button id="rStop">Arrêter</button></div>
 </section>
 
-<div id="lock"><button id="unlock">Maintiens pour déverrouiller<i></i></button></div>
+<div id="lock"><div style="text-align:center"><button id="unlock">Maintiens pour déverrouiller<i></i></button><p style="color:#fff;font-weight:600;margin:10px 0 0;text-shadow:0 1px 3px #000">ou touche 3 fois rapidement</p></div></div>
 <div class="veil" id="veil"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -491,7 +508,8 @@ function renderToday(){
  if(gd===0){
   html+=`<div class="track"><span class="tag">Jour J · ${esc(GOALS[S.goal.type].l)}</span><h1>C’est ton jour${esc(nm())} !</h1><p>Pars plus lentement que tu ne le voudrais : les 2 premiers kilomètres doivent sembler faciles. Bois aux ravitaillements, souris aux photographes, et profite. Tout le travail est déjà fait.</p><button class="go" id="raceRes">J’ai fini : noter mon temps</button></div>`;
  }else if(doneToday){
-  html+=`<div class="track"><span class="tag">Séance faite · +XP</span><h1>Bravo${esc(nm())}, c’est dans la boîte.</h1><p>Demain : renfo ou repos. Ton corps travaille pendant que tu récupères.</p><button class="go" data-go="str">Étirements guidés · 5 min</button></div>`;
+  const strD=S.hist.some(x=>x.d===t&&x.kind==='etirements'),brD=S.hist.some(x=>x.d===t&&x.kind==='resp');
+  html+=`<div class="track"><span class="tag">Séance faite · +XP</span><h1>Bravo${esc(nm())}, c’est dans la boîte.</h1><p>${strD?'Étirements faits aussi, parfait. ':''}Demain : renfo ou repos. Ton corps travaille pendant que tu récupères.</p>${!strD?'<button class="go" data-go="str">Étirements guidés · 5 min</button>':!brD?'<button class="go" data-go="breath">Respiration guidée · 3 min (bonus)</button>':'<p style="margin:14px 0 0"><b>Journée parfaite : course, étirements et respiration.</b> Repose-toi bien.</p>'}</div>`;
  }else if(pain){
   html+=`<div class="track blue"><span class="tag">Repos conseillé</span><h1>Ton corps te parle, on l’écoute.</h1><p>Tu as signalé une douleur forte. Aujourd’hui : repos ou étirements très doux. Si elle dure plus de 3 jours ou t’empêche de marcher normalement, va voir un médecin ou un kiné.</p><button class="go" data-go="str">Étirements doux · 5 min</button></div>
   <div class="card row"><div class="grow small">Fausse alerte, ça va mieux ?</div><button class="btn ghost" id="force">Courir quand même</button></div>`;
@@ -687,6 +705,7 @@ function gpsStop(){try{if(G&&G.watch!=null)navigator.geolocation.clearWatch(G.wa
 function gpsPoint(pos){
  if(!G||!R)return;
  const c=pos.coords,p={lat:c.latitude,lon:c.longitude,t:pos.timestamp||Date.now(),acc:c.accuracy};
+ if(c.heading!=null&&!isNaN(c.heading)&&(c.speed||0)>0.8)HD.g=c.heading;
  G.state='ok';
  if(R.paused||p.acc>35){G.last=R.paused?null:G.last;return}
  if(G.last){const d=hav(G.last,p),dt=(p.t-G.last.t)/1000;
@@ -767,7 +786,7 @@ function draw(){
  if(!R)return;
  const steps=R.sess.steps,x=steps[R.i],k=K[x.k];
  const left=R.paused?R.left/1000:(R.end-Date.now())/1000;
- $('#run').style.background=k.bg;
+ $('#run').style.background=k.bg;$('#run').style.setProperty('--stepc',k.bg);applyRot();
  $('#rLab').textContent=x.t||k.l;
  $('#rTime').textContent=mmss(Math.ceil(left));
  $('#rBar').style.width=Math.max(0,Math.min(100,(1-left/x.s)*100))+'%';
@@ -790,6 +809,7 @@ function doneSteps(complete){
 }
 function contMax(steps){let m=0,c=0;for(const x of steps){if(K[x.k].run){c+=x.s;m=Math.max(m,c)}else c=0}return m}
 function finish(complete){
+ $('#lock').classList.remove('on');
  clearInterval(timer);unlock();gpsStop();cadSet(0);
  if(complete&&R&&R.route&&R.nav){const rest=R.route.cum[R.route.cum.length-1]-R.route.cum[R.nav.idx];if(rest>250)setTimeout(()=>say('Il te reste '+(rest/1000).toFixed(1).replace('.',',')+' kilomètre jusqu’au départ. Rentre tranquillement en marchant ou en trottinant.'),2500)}
  navDestroy();
@@ -1124,11 +1144,36 @@ function guideSheet(){
 /* navigation pendant la course */
 let RMAP=null,RME=null;
 function navInit(){
- const box=$('#rMap');box.classList.toggle('on',!!(R&&R.route));
+ $('#rMapW').classList.toggle('on',!!(R&&R.route));fullOff(true);
  if(!R||!R.route)return;
- loadLeaflet().then(L=>{if(!R||!R.route)return;try{RMAP=L.map('rMap',{zoomControl:false,attributionControl:false,dragging:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(RMAP);const ln=L.polyline(R.route.coords.map(c=>[c[0],c[1]]),{color:'#fff',weight:6,opacity:.95}).addTo(RMAP);RMAP.fitBounds(ln.getBounds());RME=L.circleMarker(R.route.coords[0],{radius:8,color:'#fff',fillColor:'#2350ff',fillOpacity:1,weight:3}).addTo(RMAP)}catch(e){}}).catch(()=>{});
+ loadLeaflet().then(L=>{if(!R||!R.route)return;try{RMAP=L.map('rMap',{zoomControl:false,attributionControl:false,dragging:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(RMAP);const ll=R.route.coords.map(c=>[c[0],c[1]]);L.polyline(ll,{color:'#fff',weight:10,opacity:1}).addTo(RMAP);const ln=L.polyline(ll,{color:'#e0301e',weight:6,opacity:1}).addTo(RMAP);L.circleMarker(ll[0],{radius:6,color:'#fff',fillColor:'#15100e',fillOpacity:1,weight:2}).addTo(RMAP);RMAP.fitBounds(ln.getBounds(),{padding:[16,16]});RME=L.circleMarker(ll[0],{radius:9,color:'#fff',fillColor:'#2350ff',fillOpacity:1,weight:3}).addTo(RMAP)}catch(e){}}).catch(()=>{});
 }
-function navDestroy(){try{RMAP&&RMAP.remove()}catch(e){}RMAP=null;RME=null;$('#rMap').classList.remove('on');$('#rMap').innerHTML='';$('#rNav').innerHTML=''}
+function navDestroy(){try{RMAP&&RMAP.remove()}catch(e){}RMAP=null;RME=null;$('#rMapW').classList.remove('on');fullOff(true);$('#rMap').innerHTML='';$('#rNav').innerHTML=''}
+/* carte plein écran + orientation */
+let HD={c:null,g:null,rot:0,on:false};
+function addOri(){if(HD.on)return;HD.on=true;window.addEventListener('deviceorientation',e=>{let v=null;if(e.webkitCompassHeading!=null)v=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)v=360-e.alpha;if(v!=null&&!isNaN(v))HD.c=v},true)}
+function compassOn(){try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')addOri();else toast('Boussole refusée : la carte tournera avec ton déplacement GPS')}).catch(()=>{})}else addOri()}catch(e){}}
+function applyRot(){
+ const m=$('#rMap'),full=$('#run').classList.contains('full');
+ if(!full){m.style.transform='';return}
+ let target=0;if(!S.mapNorth){const v=HD.c!=null?HD.c:HD.g;if(v==null)return;target=-v}
+ const d=((target-HD.rot)%360+540)%360-180;if(Math.abs(d)<3)return;HD.rot+=d;
+ m.style.transform='translate(-50%,-50%) rotate('+HD.rot.toFixed(1)+'deg)';$('#rN').style.transform='rotate('+HD.rot.toFixed(1)+'deg)';
+}
+function fullOn(){
+ const run=$('#run'),m=$('#rMap');compassOn();run.classList.add('full');
+ const dg=Math.ceil(Math.hypot(innerWidth,innerHeight))+20;m.style.width=dg+'px';m.style.height=dg+'px';HD.rot=0;
+ $('#rOri').title=S.mapNorth?'Nord en haut':'Suit ta direction';
+ setTimeout(()=>{try{if(RMAP){RMAP.invalidateSize();if(RME)RMAP.setView(RME.getLatLng(),17,{animate:false});S.mapNorth?RMAP.dragging.enable():RMAP.dragging.disable()}}catch(e){}applyRot()},60);
+ toast(S.mapNorth?'Carte : nord en haut':'La carte tourne avec toi');
+}
+function fullOff(silent){
+ const run=$('#run'),m=$('#rMap');if(!run.classList.contains('full'))return;run.classList.remove('full');m.style.width='';m.style.height='';m.style.transform='';HD.rot=0;
+ setTimeout(()=>{try{if(RMAP){RMAP.invalidateSize();RMAP.dragging.enable();if(R&&R.route)RMAP.fitBounds(R.route.coords.map(c=>[c[0],c[1]]),{padding:[16,16]})}}catch(e){}},60);
+}
+$('#rMapBig').onclick=fullOn;$('#rFullX').onclick=()=>fullOff();
+$('#rZin').onclick=()=>{try{RMAP&&RMAP.zoomIn()}catch(e){}};$('#rZout').onclick=()=>{try{RMAP&&RMAP.zoomOut()}catch(e){}};
+$('#rOri').onclick=()=>{S.mapNorth=!S.mapNorth;save();if(!S.mapNorth)compassOn();try{RMAP&&(S.mapNorth?RMAP.dragging.enable():RMAP.dragging.disable())}catch(e){}applyRot();toast(S.mapNorth?'Nord en haut':'La carte suit ta direction')};
 function navUpdate(p){
  if(!R||!R.route)return;
  const rt=R.route,n=R.nav,co=rt.coords;let best=1e9,bi=n.idx;
@@ -1445,8 +1490,15 @@ function techCard(){return `<div class="card"><div class="row">${avatarSVG()}<di
 
 /* ---------- verrou ---------- */
 $('#rLock').onclick=()=>{$('#lock').classList.add('on');toast('Écran verrouillé')};
-{let lt=null;const ub=$('#unlock'),bar=ub.querySelector('i');const start=e=>{e.preventDefault();bar.style.transition='width 1.2s linear';bar.style.width='100%';lt=setTimeout(()=>{$('#lock').classList.remove('on');bar.style.transition='none';bar.style.width='0'},1200)};const stop=()=>{clearTimeout(lt);bar.style.transition='none';bar.style.width='0'};
- ub.addEventListener('pointerdown',start);ub.addEventListener('pointerup',stop);ub.addEventListener('pointerleave',stop);ub.addEventListener('pointercancel',stop)}
+{let lt=null,taps=[];const ub=$('#unlock'),bar=ub.querySelector('i'),lk=$('#lock');
+ const open=()=>{clearTimeout(lt);lk.classList.remove('on');bar.style.transition='none';bar.style.width='0';taps=[]};
+ const start=e=>{if(e.cancelable)e.preventDefault();const now=Date.now();taps=taps.filter(t=>now-t<900);taps.push(now);if(taps.length>=3){open();return}
+  clearTimeout(lt);bar.style.transition='none';bar.style.width='0';void bar.offsetWidth;bar.style.transition='width 1s linear';bar.style.width='100%';lt=setTimeout(open,1000)};
+ const stop=e=>{if(e&&e.cancelable)e.preventDefault();clearTimeout(lt);bar.style.transition='none';bar.style.width='0'};
+ ub.addEventListener('touchstart',start,{passive:false});ub.addEventListener('touchend',stop,{passive:false});ub.addEventListener('touchcancel',stop);
+ ub.addEventListener('mousedown',start);ub.addEventListener('mouseup',stop);ub.addEventListener('mouseleave',stop);
+ ub.addEventListener('contextmenu',e=>e.preventDefault());
+ lk.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false})}
 
 /* ---------- météo ---------- */
 let WX={d:null,t:0,err:'',busy:false};
