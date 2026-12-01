@@ -977,7 +977,7 @@ function settingsSheet(){
  <button class="btn red full" id="sImp" style="margin-top:10px;display:none">Restaurer ce code</button>
  <button class="btn ghost full" id="sFile" style="margin-top:10px">Télécharger ma sauvegarde (fichier)</button>
  <button class="btn ghost" id="sReset" style="margin-top:18px">Tout remettre à zéro</button>
- <p class="small" style="margin-top:14px">Foulée version 6${navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
+ <p class="small" style="margin-top:14px">Foulée version 6.4{navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
  <button class="btn red full" id="sClose" style="margin-top:6px">Fermer</button>`);
  const flip=(id,k,after)=>{$('#'+id).onclick=()=>{S[k]=!S[k];$('#'+id).classList.toggle('on',S[k]);save();after&&after()}};
  flip('sVoice','voice',()=>S.voice&&say('Voix du coach activée.'));flip('sBrief','brief');flip('sBeep','beep',()=>beep());flip('sMusic','music',audioMode);flip('sTrail','trail');flip('sGhost','ghost');flip('sDyn','dynWarm');flip('sPre','preflight');flip('sSun','sun',applySkin);
