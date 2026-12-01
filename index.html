@@ -977,7 +977,7 @@ function settingsSheet(){
  <button class="btn red full" id="sImp" style="margin-top:10px;display:none">Restaurer ce code</button>
  <button class="btn ghost full" id="sFile" style="margin-top:10px">Télécharger ma sauvegarde (fichier)</button>
  <button class="btn ghost" id="sReset" style="margin-top:18px">Tout remettre à zéro</button>
- <p class="small" style="margin-top:14px">Foulée version 6.4{navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
+ <p class="small" style="margin-top:14px">Foulée version 6.5{navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
  <button class="btn red full" id="sClose" style="margin-top:6px">Fermer</button>`);
  const flip=(id,k,after)=>{$('#'+id).onclick=()=>{S[k]=!S[k];$('#'+id).classList.toggle('on',S[k]);save();after&&after()}};
  flip('sVoice','voice',()=>S.voice&&say('Voix du coach activée.'));flip('sBrief','brief');flip('sBeep','beep',()=>beep());flip('sMusic','music',audioMode);flip('sTrail','trail');flip('sGhost','ghost');flip('sDyn','dynWarm');flip('sPre','preflight');flip('sSun','sun',applySkin);
@@ -1107,16 +1107,18 @@ async function routePick(box,dist){
  box.innerHTML='<p class="small">Je cherche ta position et je trace 3 boucles…</p>';
  let list=[];
  if(S.orsKey){
-  try{const pos=await here(),tg=Math.max(1000,Math.min(40000,dist)),sd=Math.floor(Math.random()*90);
-   // le service dépasse souvent la longueur demandée : on demande plus court, puis on garde les boucles les plus proches
-   let out=await Promise.allSettled([.45,.55,.65,.5,.6,.75].map((f,j)=>orsLoop(pos,tg*f,sd+j)));
-   let ok=out.filter(o=>o.status==='fulfilled').map(o=>o.value);
-   if(ok.length&&!ok.some(r=>r.dist<=tg*1.3)){const more=await Promise.allSettled([.3,.35,.4].map((f,j)=>orsLoop(pos,tg*f,sd+10+j)));out=out.concat(more);ok=ok.concat(more.filter(o=>o.status==='fulfilled').map(o=>o.value))}
+  try{const pos=await here(),tg=Math.max(1000,Math.min(40000,dist)),sd=Math.floor(Math.random()*900);
+   box.innerHTML='<p class="small">Je mesure et j’ajuste 4 boucles pour qu’elles fassent '+(tg/1000).toFixed(1).replace('.',',')+' km…</p>';
+   // le service ne respecte pas la longueur demandée : on mesure la boucle obtenue et on corrige la demande (même graine = même forme, à une autre échelle)
+   const calib=async seed=>{let L=tg*.7,best=null,err=null;for(let k=0;k<4;k++){let r;try{r=await orsLoop(pos,L,seed)}catch(e){err=e;break}
+     if(!best||Math.abs(r.dist-tg)<Math.abs(best.dist-tg))best=r;if(Math.abs(r.dist/tg-1)<.04)break;L=Math.max(300,Math.min(60000,L*Math.pow(tg/r.dist,k<2?1:.8)))}
+    if(!best&&err)throw err;return best};
+   const out=await Promise.allSettled([0,1,2,3].map(j=>calib(sd+j*37)));
+   const ok=out.filter(o=>o.status==='fulfilled'&&o.value).map(o=>o.value);
    ok.sort((a,b)=>Math.abs(a.dist-tg)-Math.abs(b.dist-tg));
-   const seen=[];list=ok.filter(r=>{if(seen.some(d=>Math.abs(d-r.dist)<80))return false;seen.push(r.dist);return true}).slice(0,3);
-   if(list.length&&list[0].dist>tg*1.3)box.dataset.long='1';else delete box.dataset.long;
+   const seen=[];list=ok.filter(r=>{if(seen.some(d=>Math.abs(d-r.dist)<30))return false;seen.push(r.dist);return true}).slice(0,3);
    const bad=out.find(o=>o.status==='rejected');
-   if(!list.length&&bad)box.innerHTML=`<div class="warn">${bad.reason.message==='cle'?'Clé OpenRouteService refusée : vérifie-la dans les réglages (roue dentée).':bad.reason.message==='quota'?'Trop de demandes pour aujourd’hui, réessaie plus tard.':'Impossible de tracer un parcours (Internet ? GPS ?). Tu peux courir « Dehors » normalement.'}</div>`;
+   if(!list.length&&bad)box.innerHTML=`<div class="warn">${bad.reason.message==='cle'?'Clé OpenRouteService refusée : vérifie-la dans les réglages (roue dentée).':bad.reason.message==='quota'?'Trop de demandes pour le moment, réessaie dans une minute.':'Impossible de tracer un parcours (Internet ? GPS ?). Tu peux courir « Dehors » normalement.'}</div>`;
   }catch(e){box.innerHTML='<div class="warn">Position introuvable. Autorise la localisation pour Safari, et ouvre Foulée depuis ton propre lien.</div>'}
  }else box.innerHTML='<div class="warn">Pour que je te trace des parcours, ajoute ta clé gratuite OpenRouteService dans les réglages (roue dentée). Voir Conseils → Parcours guidés.</div>';
  const all=[...list.map((r,i)=>({...r,name:'Boucle '+(i+1)})),...favs];
@@ -1126,7 +1128,7 @@ async function routePick(box,dist){
  <p class="small" style="margin-top:8px">Vérifie le tracé avant de partir : évite les routes sans trottoir, surtout la nuit. Itinéraires © openrouteservice.org · données © OpenStreetMap.</p>`;
  let L;try{L=await loadLeaflet()}catch(e){$('#pmap').innerHTML='<p class="small" style="padding:12px">Carte indisponible hors-ligne.</p>'}
  let line=null,grp=null;
- const show=i=>{const r=all[i];PRE.route=r;const gap=r.dist/dist;$('#rpInfo').innerHTML=esc((r.dist/1000).toFixed(1).replace('.',',')+' km'+(r.asc?' · dénivelé +'+r.asc+' m':'')+' · séance ≈ '+(dist/1000).toFixed(1).replace('.',',')+' km')+(gap>1.3?'<div class="warn">Cette boucle est plus longue que ta séance : quand le chrono s’arrête, rentre en marchant, ou choisis-en une autre.</div>':gap<.7?'<div class="warn">Boucle plus courte que la séance : tu pourras la refaire une 2e fois.</div>':'')+(r.asc>dist/1000*40?'<div class="warn">Ça grimpe pas mal (+'+r.asc+' m) : ralentis dans les montées, marcher est permis.</div>':'');
+ const show=i=>{const r=all[i];PRE.route=r;const gap=r.dist/dist;$('#rpInfo').innerHTML=esc((r.dist/1000).toFixed(1).replace('.',',')+' km'+(r.asc?' · dénivelé +'+r.asc+' m':'')+' · séance ≈ '+(dist/1000).toFixed(1).replace('.',',')+' km')+(gap>1.12?'<div class="warn">Boucle un peu plus longue que ta séance : quand le chrono s’arrête, finis en marchant.</div>':gap<.88?'<div class="warn">Boucle un peu plus courte : continue tranquillement jusqu’à la fin du chrono.</div>':'<div class="small" style="margin-top:4px">✓ Distance ajustée à ta séance</div>')+(r.asc>dist/1000*40?'<div class="warn">Ça grimpe pas mal (+'+r.asc+' m) : ralentis dans les montées, marcher est permis.</div>':'');
   if(!L||!PMAP)return;if(grp)grp.remove();line=L.polyline(r.coords.map(c=>[c[0],c[1]]),{color:'#d9452b',weight:5});grp=L.layerGroup([line,L.circleMarker([r.coords[0][0],r.coords[0][1]],{radius:7,color:'#fff',fillColor:'#2350ff',fillOpacity:1,weight:2})]).addTo(PMAP);PMAP.fitBounds(line.getBounds(),{padding:[20,20]})};
  if(L){PMAP=L.map('pmap',{zoomControl:false,attributionControl:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(PMAP)}
  show(0);
