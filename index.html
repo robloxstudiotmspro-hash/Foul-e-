@@ -514,7 +514,9 @@ function renderToday(){
   html+=`<div class="track blue"><span class="tag">Repos conseillé</span><h1>Ton corps te parle, on l’écoute.</h1><p>Tu as signalé une douleur forte. Aujourd’hui : repos ou étirements très doux. Si elle dure plus de 3 jours ou t’empêche de marcher normalement, va voir un médecin ou un kiné.</p><button class="go" data-go="str">Étirements doux · 5 min</button></div>
   <div class="card row"><div class="grow small">Fausse alerte, ça va mieux ?</div><button class="btn ghost" id="force">Courir quand même</button></div>`;
  }else if(restDay){
-  html+=`<div class="track blue"><span class="tag">Jour de récupération</span><h1>Aujourd’hui, on recharge.</h1><p>${last&&dayDiff(last.d,t)===1?'Tu as couru hier.':'Pas de course prévue aujourd’hui dans tes jours choisis.'} Pour progresser sans te blesser, on laisse au moins un jour entre deux courses. Un petit renfo, c’est parfait, et ta série ne bouge pas.</p><button class="go" data-go="${S.trail?'renfoT':'renfo'}">${S.trail?'Chevilles & trail':'Renfo coureur'} · 15 min</button></div>
+  html+=`<div class="track blue"><span class="tag">Jour de récupération</span><h1>Aujourd’hui, on recharge.</h1><p>${last&&dayDiff(last.d,t)===1?'Tu as couru hier.':'Pas de course prévue aujourd’hui dans tes jours choisis.'} ${(()=>{const did=k=>S.hist.some(x=>x.d===t&&x.kind===k);const rf=did('renfo'),sd=did('etirements'),bd=did('resp');
+   if(!rf)return ' Pour progresser sans te blesser, on laisse au moins un jour entre deux courses. Un petit renfo, c’est parfait, et ta série ne bouge pas.</p><button class="go" data-go="'+(S.trail?'renfoT':'renfo')+'">'+(S.trail?'Chevilles & trail':'Renfo coureur')+' · 15 min</button>';
+   return ' <b>Renfo fait, bravo'+esc(nm())+' !</b> Le reste de la journée, on récupère.</p>'+(!sd?'<button class="go" data-go="str">Étirements guidés · 5 min (bonus)</button>':!bd?'<button class="go" data-go="breath">Respiration guidée · 3 min (bonus)</button>':'<p style="margin:14px 0 0"><b>Journée de récup parfaite.</b> À demain pour courir !</p>')})()}</div>
   <div class="card row"><div class="grow"><b>Prochaine course</b><div class="small">${esc(s.title)}</div></div><button class="btn ghost" id="force">Courir quand même</button></div>`;
  }else{
   html+=`<div class="track"><span class="tag">Semaine ${S.week} · séance ${i+1}/${w.sessions.length}</span><h1>${esc(s.title)}</h1><p>${esc(s.sub)}</p>
@@ -977,7 +979,7 @@ function settingsSheet(){
  <button class="btn red full" id="sImp" style="margin-top:10px;display:none">Restaurer ce code</button>
  <button class="btn ghost full" id="sFile" style="margin-top:10px">Télécharger ma sauvegarde (fichier)</button>
  <button class="btn ghost" id="sReset" style="margin-top:18px">Tout remettre à zéro</button>
- <p class="small" style="margin-top:14px">Foulée version 6.5{navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
+ <p class="small" style="margin-top:14px">Foulée version 6.6{navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
  <button class="btn red full" id="sClose" style="margin-top:6px">Fermer</button>`);
  const flip=(id,k,after)=>{$('#'+id).onclick=()=>{S[k]=!S[k];$('#'+id).classList.toggle('on',S[k]);save();after&&after()}};
  flip('sVoice','voice',()=>S.voice&&say('Voix du coach activée.'));flip('sBrief','brief');flip('sBeep','beep',()=>beep());flip('sMusic','music',audioMode);flip('sTrail','trail');flip('sGhost','ghost');flip('sDyn','dynWarm');flip('sPre','preflight');flip('sSun','sun',applySkin);
