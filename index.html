@@ -384,7 +384,7 @@ function stats(){
  const c=runs();
  return {km:S.hist.reduce((a,h)=>a+(h.km||0),0),kmMax:S.hist.reduce((a,h)=>Math.max(a,h.km||0),0),n:c.length,run:S.hist.reduce((a,h)=>a+(h.run||0),0),max:S.hist.reduce((a,h)=>Math.max(a,h.max||0),0),longest:c.reduce((a,h)=>Math.max(a,h.tot||0),0),frac:c.some(h=>h.tag==='frac'),renfo:S.hist.filter(h=>h.kind==='renfo').length,str:S.hist.filter(h=>h.kind==='etirements').length,log:Object.keys(S.log).length,free:c.some(h=>h.tag==='libre'),trail:c.some(h=>h.tag==='long'&&/trail/i.test(h.t))};
 }
-const xpOf=h=>h.kind==='autre'?Math.round(h.tot/120*(h.int||1)):h.kind==='course'?(h.ok?10+Math.round(h.run/60)+(h.tag==='test'?25:0):Math.round(h.run/120)):h.kind==='renfo'?15:6;
+const xpOf=h=>h.duo&&!h._b?Math.round(xpOf({...h,_b:1})*1.2):h.kind==='autre'?Math.round(h.tot/120*(h.int||1)):h.kind==='course'?(h.ok?10+Math.round(h.run/60)+(h.tag==='test'?25:0):Math.round(h.run/120)):h.kind==='renfo'?15:6;
 const xp=()=>S.hist.reduce((a,h)=>a+xpOf(h),0)+Object.keys(S.log).length*3+(S.bonusXp||0);
 const LVN=['Débutant','Marcheur actif','Petit trotteur','Coureur','Régulier','Endurant','Infatigable','Foudroyant','Machine','Ultra','Légende'];
 function level(x=xp()){let n=0;while(x>=30*(n+1)*(n+2))n++;const a=30*n*(n+1),b=30*(n+1)*(n+2);return {n:n+1,name:LVN[n]||'Légende '+(n-LVN.length+2),p:Math.round((x-a)/(b-a)*100),left:b-x,xp:x}}
@@ -457,7 +457,10 @@ const BADGES=[
  ['night','Noctambule','Courir après 21 h',()=>!!S.night,1],
  ['ny','Premier de l’an','Courir un 1er janvier',()=>S.hist.some(x=>x.kind==='course'&&x.ok&&x.d.slice(5)==='01-01'),1],
  ['xmas','Père Noël sportif','Courir un 25 décembre',()=>S.hist.some(x=>x.kind==='course'&&x.ok&&x.d.slice(5)==='12-25'),1],
- ['faith','Fidèle','30 check-ins',()=>Object.keys(S.log).length>=30,1]
+ ['faith','Fidèle','30 check-ins',()=>Object.keys(S.log).length>=30,1],
+ ['duo1','À deux, c’est mieux','Première séance en duo',()=>S.hist.some(x=>x.duo&&(x.ok||x.kind!=='course'))],
+ ['duo10','Duo de choc','10 courses en duo',()=>S.hist.filter(x=>x.duo&&x.ok&&x.kind==='course').length>=10],
+ ['duo30','Inséparables','30 courses en duo',()=>S.hist.filter(x=>x.duo&&x.ok&&x.kind==='course').length>=30]
 ];
 const shoeKm=id=>{const so=S.shoes.find(x=>x.id===id);return (so?so.base||0:0)+S.hist.reduce((a,h)=>a+(h.shoe===id?h.km||0:0),0)};
 function checkBadges(){const s=stats(),nw=[];for(const b of BADGES)if(!S.badges.includes(b[0])&&b[3](s)){S.badges.push(b[0]);nw.push(b[1])}return nw}
@@ -501,7 +504,8 @@ function renderToday(){
  if(S.msg)html+=`<div class="coach"><b>Ton coach :</b> ${esc(S.msg)}</div>`;
  const doneToday=last&&last.d===t;
  const pain=lg&&lg.pain===2&&S.force!==t;
- const restDay=!doneToday&&S.force!==t&&((last&&dayDiff(last.d,t)===1)||(S.days&&!S.days.includes((new Date().getDay()+6)%7)));
+ const pc=planStr(w)[(new Date().getDay()+6)%7],ranY=!!(last&&dayDiff(last.d,t)===1);
+ const restDay=!doneToday&&S.force!==t&&(ranY||pc!=='C');
  const light=lg&&((lg.legs===3&&lg.sleep===1)||lg.mood===1);
  const dow=(new Date().getDay()+6)%7;
  const gd=S.goal?dayDiff(t,S.goal.date):null;
@@ -514,7 +518,8 @@ function renderToday(){
   html+=`<div class="track blue"><span class="tag">Repos conseillé</span><h1>Ton corps te parle, on l’écoute.</h1><p>Tu as signalé une douleur forte. Aujourd’hui : repos ou étirements très doux. Si elle dure plus de 3 jours ou t’empêche de marcher normalement, va voir un médecin ou un kiné.</p><button class="go" data-go="str">Étirements doux · 5 min</button></div>
   <div class="card row"><div class="grow small">Fausse alerte, ça va mieux ?</div><button class="btn ghost" id="force">Courir quand même</button></div>`;
  }else if(restDay){
-  html+=`<div class="track blue"><span class="tag">Jour de récupération</span><h1>Aujourd’hui, on recharge.</h1><p>${last&&dayDiff(last.d,t)===1?'Tu as couru hier.':'Pas de course prévue aujourd’hui dans tes jours choisis.'} ${(()=>{const did=k=>S.hist.some(x=>x.d===t&&x.kind===k);const rf=did('renfo'),sd=did('etirements'),bd=did('resp');
+  html+=`<div class="track blue"><span class="tag">${pc==='R'?'Jour de renfo':pc==='-'?'Jour de repos':'Jour de récupération'}</span><h1>${pc==='-'?'Aujourd’hui, repos complet.':'Aujourd’hui, on recharge.'}</h1><p>${pc==='R'?'Ta semaine type prévoit du renfo aujourd’hui.':pc==='-'?'Ta semaine type prévoit du repos aujourd’hui : ton corps se renforce pendant que tu récupères.':'Tu as couru hier.'} ${(()=>{const did=k=>S.hist.some(x=>x.d===t&&x.kind===k);const rf=did('renfo'),sd=did('etirements'),bd=did('resp');
+   if(pc==='-'&&!rf)return ' Si tu as envie de bouger, des étirements ou une respiration guidée, c’est parfait.</p>'+(!sd?'<button class="go" data-go="str">Étirements guidés · 5 min (facultatif)</button>':!bd?'<button class="go" data-go="breath">Respiration guidée · 3 min (facultatif)</button>':'<p style="margin:14px 0 0"><b>Journée de repos parfaite.</b></p>');
    if(!rf)return ' Pour progresser sans te blesser, on laisse au moins un jour entre deux courses. Un petit renfo, c’est parfait, et ta série ne bouge pas.</p><button class="go" data-go="'+(S.trail?'renfoT':'renfo')+'">'+(S.trail?'Chevilles & trail':'Renfo coureur')+' · 15 min</button>';
    return ' <b>Renfo fait, bravo'+esc(nm())+' !</b> Le reste de la journée, on récupère.</p>'+(!sd?'<button class="go" data-go="str">Étirements guidés · 5 min (bonus)</button>':!bd?'<button class="go" data-go="breath">Respiration guidée · 3 min (bonus)</button>':'<p style="margin:14px 0 0"><b>Journée de récup parfaite.</b> À demain pour courir !</p>')})()}</div>
   <div class="card row"><div class="grow"><b>Prochaine course</b><div class="small">${esc(s.title)}</div></div><button class="btn ghost" id="force">Courir quand même</button></div>`;
@@ -541,6 +546,7 @@ function renderToday(){
   <button data-go="fun"><i style="--c:var(--hard)"></i><b>Séance fun</b><span>Fartlek, pyramide, mystère</span></button>
   <button data-go="libre"><i style="--c:var(--run)"></i><b>Séance libre</b><span>Tu choisis tout</span></button>
   <button data-go="home"><i style="--c:var(--walk)"></i><b>Cardio maison</b><span>15 min, sans matériel</span></button>
+  <button data-go="duojoin"><i style="--c:var(--run)"></i><b>Rejoindre un duo</b><span>Colle le code reçu</span></button>
   <button data-go="breath"><i style="--c:var(--soft)"></i><b>Respiration</b><span>3 min pour récupérer</span></button>
   <button data-go="autre"><i style="--c:var(--hard)"></i><b>Autre sport</b><span>Vélo, foot, natation…</span></button>
   <button data-go="renfo"><i style="--c:var(--walk)"></i><b>Renfo coureur</b><span>15 min · +15 XP</span></button>
@@ -550,7 +556,7 @@ function renderToday(){
   <button id="shareBtn"><i style="--c:var(--run)"></i><b>Partager</b><span>Ta progression en 1 texte</span></button>
  </div>`;
  html+=`<div class="card"><h3 style="margin-bottom:10px">Ta semaine type</h3><div class="week">${planStr(w).split('').map((c,j)=>`<div class="${c==='C'?'C':c==='R'?'R':''}${j===dow?' now':''}">${DAYS[j]}<b>${c==='C'?'Course':c==='R'?'Renfo':'Repos'}</b></div>`).join('')}</div>
-  <p class="small" style="margin:10px 0 0">${w.sessions.length} courses par semaine. Les jours sont indicatifs : la règle d’or, jamais deux courses d’affilée.</p></div>
+  <p class="small" style="margin:10px 0 0">${w.sessions.length} courses par semaine. Le coach suit ce planning. Tu peux changer tes jours dans Programme → Mes jours.</p></div>
  <div class="coach" style="border-color:var(--run)"><b>Conseil du jour :</b> ${TIPS[Math.floor(Date.now()/864e5)%TIPS.length]}</div>`;
  if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)html+=`<div class="card"><b>Installe Foulée sur ton iPhone</b><p class="small" style="margin:6px 0 0">Ouvre cette page dans Safari, touche Partager puis « Sur l’écran d’accueil ». Ensuite, ouvre toujours Foulée depuis l’icône pour garder ta progression.</p></div>`;
  return html;
@@ -582,6 +588,7 @@ function renderDefis(){
  const D=defis(),done=D.filter(d=>d[1]>=d[2]).length;
  return `<h2>Défis</h2>
  <div class="card row">${avatarSVG()}<div class="grow"><div class="small">Ligue de la semaine</div><h3>${esc(league().n)}</h3><div class="small">${league().xp} XP cette semaine${league().next?' · encore '+league().next+' XP pour la ligue '+esc(league().nn):' · ligue maximale !'}</div><div class="small" style="margin-top:6px">Ton coureur gagne des accessoires avec ton niveau.</div></div></div>
+ ${duoCard()}
  ${seasonCard()}
  <button class="btn red full" id="wrapped" style="margin-bottom:14px">Ton année ${new Date().getFullYear()} en un coup d’œil</button>
  <div class="card lvl"><div class="ring" style="--p:${L.p}"><span>${L.n}</span></div><div class="grow"><div class="small">Niveau ${L.n}</div><h3>${esc(L.name)}</h3><div class="small">${L.xp} XP · encore ${L.left} XP pour « ${esc(LVN[L.n]||'Légende')} »</div></div></div>
@@ -751,14 +758,15 @@ function gpsLine(){
 function startSession(sess,kind,idx,wk,opt={}){
  audioMode();
  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
- R={sess,kind,idx,wk:wk??S.week,i:0,end:Date.now()+sess.steps[0].s*1000,paused:false,left:0,flags:{},route:opt.route||null,tread:!!opt.tread,nav:{idx:0,off:0,said:{},offT:0}};
+ R={sess,kind,idx,wk:wk??S.week,i:0,end:Date.now()+sess.steps[0].s*1000,paused:false,left:0,flags:{},route:opt.route||null,tread:!!opt.tread,nav:{idx:0,off:0,said:{},offT:0},duo:opt.duo||null};
+ if(opt.startAt){const el=(Date.now()-opt.startAt)/1000;let i=0,acc=0;while(i<sess.steps.length-1&&acc+sess.steps[i].s<=el){acc+=sess.steps[i].s;i++}R.i=i;R.end=opt.startAt+(acc+sess.steps[i].s)*1000}
  if(kind==='course'&&!opt.tread)gpsStart();else G=null;
  navInit();cadSet(0);
- $('#rTitle').textContent=sess.title;
+ $('#rTitle').textContent=(opt.duo?'Duo · ':'')+sess.title;
  $('#rStrip').innerHTML=stripHTML(sess.steps,1);
  $('#run').classList.add('show');
  lock();beep(990,.2);
- say(CO().go+nm()+' ! '+announce(0));
+ say(CO().go+nm()+' ! '+(opt.duo?'Bonne course à deux ! ':'')+announce(R.i));
  clearInterval(timer);timer=setInterval(tick,250);draw();
 }
 function announce(i){
@@ -821,7 +829,7 @@ function finish(complete){
  if(complete)confetti();
  beep(1320,.3);
  {const hr=new Date().getHours();if(r.kind==='course'&&complete){if(hr<6)S.early=1;if(hr>=21)S.night=1}}
- const entry={d:today(),w:r.wk,i:r.idx,t:r.sess.title,kind:r.kind,tag:r.sess.tag,run:runSec(steps),tot:totSec(steps),max:contMax(steps),ok:complete,km:gd,td,...(sp&&sp.length?{sp}:{}),...(pts&&pts.length>1?{pts}:{}),...(gd&&S.shoe?{shoe:S.shoe}:{}),...(r_route?{guided:1}:{}),...(asc?{asc}:{}),...(prs?{prs}:{}),kcal:kcalOf(steps)};
+ const entry={d:today(),w:r.wk,i:r.idx,t:r.sess.title,kind:r.kind,tag:r.sess.tag,run:runSec(steps),tot:totSec(steps),max:contMax(steps),ok:complete,km:gd,td,...(sp&&sp.length?{sp}:{}),...(pts&&pts.length>1?{pts}:{}),...(gd&&S.shoe?{shoe:S.shoe}:{}),...(r_route?{guided:1}:{}),...(asc?{asc}:{}),...(r.duo?{duo:r.duo}:{}),...(prs?{prs}:{}),kcal:kcalOf(steps)};
  if(r.kind!=='course'){
   say(complete?'Terminé. Bien joué'+nm()+' !':'Séance arrêtée.');
   if(!complete){toast('Séance arrêtée. On la refera !');return}
@@ -979,7 +987,7 @@ function settingsSheet(){
  <button class="btn red full" id="sImp" style="margin-top:10px;display:none">Restaurer ce code</button>
  <button class="btn ghost full" id="sFile" style="margin-top:10px">Télécharger ma sauvegarde (fichier)</button>
  <button class="btn ghost" id="sReset" style="margin-top:18px">Tout remettre à zéro</button>
- <p class="small" style="margin-top:14px">Foulée version 6.6{navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
+ <p class="small" style="margin-top:14px">Foulée version 7.1${navigator.serviceWorker&&navigator.serviceWorker.controller?' · disponible hors-ligne':''}</p>
  <button class="btn red full" id="sClose" style="margin-top:6px">Fermer</button>`);
  const flip=(id,k,after)=>{$('#'+id).onclick=()=>{S[k]=!S[k];$('#'+id).classList.toggle('on',S[k]);save();after&&after()}};
  flip('sVoice','voice',()=>S.voice&&say('Voix du coach activée.'));flip('sBrief','brief');flip('sBeep','beep',()=>beep());flip('sMusic','music',audioMode);flip('sTrail','trail');flip('sGhost','ghost');flip('sDyn','dynWarm');flip('sPre','preflight');flip('sSun','sun',applySkin);
@@ -1067,10 +1075,12 @@ function preStart(sess,kind,idx,wk,mode,force){
  <div id="pRoute"></div>
  <label>Checklist</label>${items.map((x,i)=>`<label class="check" style="margin:0;font-weight:400"><input type="checkbox" id="ck${i}">${esc(x)}</label>`).join('')}
  <button class="btn ghost full" id="pSms" style="margin-top:12px">Prévenir un proche que je pars courir</button>
+ ${kind==='course'?'<button class="btn ghost full" id="pDuo" style="margin-top:10px">Courir en duo (inviter)</button>':''}
  <button class="btn red full" id="pGo" style="margin-top:12px">C’est parti</button>`);
  $('#sheet [data-g=pw]').addEventListener('change',()=>{const v=chipVal('pw');PRE.tread=v===2;PRE.route=null;if(v===1)routePick($('#pRoute'),PRE.target&&!chipVal('pm')?PRE.target:distOf(prep(PRE.sess,['','express','light'][chipVal('pm')||0])));else $('#pRoute').innerHTML=''});
  $('#sheet [data-g=pm]').addEventListener('change',()=>{PRE.mode=['','express','light'][chipVal('pm')||0]});
  $('#pSms').onclick=()=>smsOut(prep(PRE.sess,PRE.mode));
+ if($('#pDuo'))$('#pDuo').onclick=()=>{if(chipVal('pw')===1&&!PRE.route){toast('Choisis d’abord un parcours, ou passe en « Dehors »');return}duoHost(prep(PRE.sess,PRE.mode),PRE)};
  if(S.autoRoute&&S.orsKey&&kind==='course'){const b=$('#sheet [data-g=pw] [data-v="1"]');if(b)setTimeout(()=>b.click(),0)}
  $('#pGo').onclick=()=>{if(chipVal('pw')===1&&!PRE.route){toast('Choisis un parcours ou passe en « Dehors »');return}const s=prep(PRE.sess,PRE.mode);closeSheet();startSession(s,PRE.kind,PRE.idx,PRE.wk,{route:PRE.route,tread:PRE.tread})};
 }
@@ -1307,6 +1317,73 @@ function raidCard(){
  <div class="lvbar" style="height:12px;margin:10px 0"><i style="width:${Math.min(100,k/1.65)}%"></i></div>
  <ul class="list">${RAID.map(r=>`<li><span>${r[1]<=k?'✓ ':''}${esc(r[0])}</span><span>${r[1]} km</span></li>`).join('')}</ul>
  <p class="small" style="margin:6px 0 0">${done?'Tu as bouclé ta Diagonale virtuelle. Respect !':'Tu es à : '+esc(st[0])+'. Inscrit le '+short(S.raidStart)+'. Étapes et distances indicatives.'}</p></div>`;
+}
+
+/* ---------- mode Duo ---------- */
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))};
+function packDuoRoute(r){if(!r)return null;const N=r.coords.length,n=Math.min(N,220),st=(N-1)/Math.max(1,n-1),c=[];for(let i=0;i<n;i++){const q=r.coords[Math.round(i*st)];c.push([+q[0].toFixed(5),+q[1].toFixed(5)])}
+ return {c,s:(r.steps||[]).map(x=>[Math.min(n-1,Math.round(x.i/st)),x.t]),a:r.asc||0}}
+function unpackDuoRoute(o){if(!o||!Array.isArray(o.c)||o.c.length<2)return null;const co=o.c.map(p=>[+p[0],+p[1],0]),cum=[0];for(let i=1;i<co.length;i++)cum.push(cum[i-1]+hav({lat:co[i-1][0],lon:co[i-1][1]},{lat:co[i][0],lon:co[i][1]}));
+ return {coords:co,cum,steps:(o.s||[]).map(x=>({i:+x[0]||0,t:String(x[1]||'').slice(0,120)})),dist:cum[cum.length-1],asc:+o.a||0}}
+const hhmm=t=>{const d=new Date(t);return d.getHours()+' h '+String(d.getMinutes()).padStart(2,'0')+(d.getSeconds()?' et '+d.getSeconds()+' s':'')};
+function duoHost(sess,pre,kind){kind=kind||'course';
+ openSheet(`<h2>Courir en duo</h2><p class="small">Ta partenaire colle ton code dans Foulée (Aujourd’hui → « Rejoindre un duo »). Vos séances démarreront à la même seconde.</p>
+ <label>Départ dans</label>${chips('dd',[[1,'1 min'],[2,'2 min'],[3,'3 min'],[5,'5 min']],2)}
+ <button class="btn red full" id="dGo" style="margin-top:16px">Créer l’invitation</button>`);
+ $('#dGo').onclick=async()=>{
+  const T=Math.ceil((Date.now()+(chipVal('dd')||2)*60000)/10000)*10000;
+  const o={v:1,k:kind,n:(S.name||'Ton duo').slice(0,20),t:T,ti:sess.title.slice(0,80),tg:sess.tag||'',st:sess.steps.map(x=>[x.k,x.s,x.t||'',x.d||'']),i:pre.idx,w:pre.wk,tr:pre.tread?1:0,r:packDuoRoute(pre.route)};
+  const code='FDUO-'+b64e(o),txt='🏃 '+o.n+' t’invite à courir en duo sur Foulée : '+o.ti+', départ à '+hhmm(T)+'. Ouvre Foulée → Aujourd’hui → « Rejoindre un duo » et colle ce code :\n'+code;
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}lock();say('Invitation prête. Départ à '+hhmm(T)+'.');
+  let shared=false;try{if(navigator.share){await navigator.share({text:txt});shared=true}}catch(e){}
+  if(!shared){try{await navigator.clipboard.writeText(txt);toast('Invitation copiée : colle-la dans WhatsApp')}catch(e){}}
+  countdown({sess,kind,idx:pre.idx,wk:pre.wk,route:pre.route,tread:pre.tread,T,duo:'Duo',code:txt});
+ };
+}
+function soloDuo(sess,kind){
+ openSheet(`<h2>${esc(sess.title)}</h2><p class="small">${mn(totSec(sess.steps))}${sess.sub?' · '+esc(sess.sub):''}</p>
+ <button class="btn red full" id="sdSolo" style="margin-top:12px">Commencer seul</button>
+ <button class="btn ghost full" id="sdDuo" style="margin-top:10px">En duo (inviter ma partenaire)</button>
+ <p class="small" style="margin-top:10px">En duo : départ synchronisé et +20 % d’XP. Ta partenaire peut aussi faire cette séance plus tard, seule.</p>`);
+ $('#sdSolo').onclick=()=>{closeSheet();startSession(sess,kind,-1)};
+ $('#sdDuo').onclick=()=>duoHost(sess,{idx:-1,wk:0,route:null,tread:false},kind);
+}
+function duoJoinSheet(){
+ openSheet(`<h2>Rejoindre un duo</h2><p class="small">Colle l’invitation reçue (le message entier ou juste le code FDUO-…).</p><textarea id="jCode" placeholder="FDUO-…" style="font-size:14px"></textarea><div id="jInfo"></div>
+ <button class="btn red full" id="jGo" style="margin-top:12px">Rejoindre</button>`);
+ const parse=()=>{const m=($('#jCode').value.match(/FDUO-[A-Za-z0-9_-]+/)||[])[0];if(!m)return null;try{const o=b64d(m.slice(5));if(!o||o.v!==1||!Array.isArray(o.st)||!o.st.length||typeof o.t!=='number')return null;return o}catch(e){return null}};
+ $('#jCode').oninput=()=>{const o=parse();$('#jInfo').innerHTML=o?`<div class="coach" style="margin-top:10px"><b>${esc(o.n)}</b> · ${esc(o.ti)}<br>Départ à ${esc(hhmm(o.t))}${o.r?' · parcours guidé inclus':''}${Date.now()>o.t+60000?'<br><b>Déjà commencée :</b> tu rejoindras en cours de route.':''}</div>`:''};
+ $('#jGo').onclick=()=>{const o=parse();if(!o){toast('Code invalide');return}
+  const ok=new Set(Object.keys(K)),steps=o.st.filter(x=>ok.has(x[0])&&+x[1]>0).slice(0,200).map(x=>({k:x[0],s:Math.min(7200,Math.round(+x[1])),t:String(x[2]||'').slice(0,60)||undefined,d:String(x[3]||'').slice(0,160)||undefined}));
+  if(!steps.length){toast('Code invalide');return}
+  const tot=steps.reduce((a,x)=>a+x.s,0);if(Date.now()>o.t+tot*1000){toast('Cette séance est déjà terminée');return}
+  const kd=['course','renfo','etirements','resp'].includes(o.k)?o.k:'course',sess={title:String(o.ti).slice(0,80),sub:'',tag:String(o.tg||'').slice(0,10),steps},mine=kd==='course'&&+o.w===S.week&&o.i>=0&&o.i<week(S.week).sessions.length;
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}lock();say('C’est noté, tu cours avec '+String(o.n).slice(0,20)+'.');
+  countdown({sess,kind:kd,idx:mine?+o.i:-1,wk:mine?S.week:0,route:unpackDuoRoute(o.r),tread:!!o.tr,T:o.t,duo:String(o.n).slice(0,20)});
+ };
+}
+let CD=null;
+function countdown(c){
+ clearInterval(CD);
+ openSheet(`<h2>Duo · ${esc(c.sess.title)}</h2><p class="small">Départ synchronisé à ${esc(hhmm(c.T))}. Garde Foulée ouverte et l’écran allumé.</p>
+ <div class="wr" style="text-align:center"><span class="num" id="cdN" style="font-size:96px">–</span>avant le départ</div>
+ ${c.code?'<button class="btn ghost full" id="cdCopy">Copier à nouveau l’invitation</button>':''}
+ <button class="btn ghost full" id="cdX" style="margin-top:10px">Annuler</button>`,true);
+ if($('#cdCopy'))$('#cdCopy').onclick=async()=>{try{await navigator.clipboard.writeText(c.code);toast('Invitation copiée')}catch(e){toast('Copie impossible')}};
+ $('#cdX').onclick=()=>{clearInterval(CD);unlock();closeSheet();toast('Duo annulé')};
+ const said={};
+ const step=()=>{const left=Math.ceil((c.T-Date.now())/1000);
+  if(left<=0){clearInterval(CD);closeSheet();startSession(c.sess,c.kind,c.idx,c.wk,{route:c.route,tread:c.tread,startAt:c.T,duo:c.duo});return}
+  const el=$('#cdN');if(el)el.textContent=left>59?mmss(left):String(left);
+  [60,30,10].forEach(s=>{if(left===s&&!said[s]){said[s]=1;say('Départ dans '+(s===60?'une minute':s+' secondes')+'.')}});
+  if(left<=3&&!said['b'+left]){said['b'+left]=1;beep(660,.15)}};
+ step();CD=setInterval(step,200);
+}
+function duoCard(){
+ const D=S.hist.filter(x=>x.duo&&x.ok&&x.kind==='course'),Dx=S.hist.filter(x=>x.duo&&x.kind!=='course').length;
+ return `<div class="card"><h3>En duo</h3><p class="small">${D.length||Dx?`${D.length} course${D.length>1?'s':''} à deux${Dx?' + '+Dx+' renfo/étirements/respiration':''}${D.length?' · '+mn(D.reduce((a,x)=>a+(x.run||0),0))+' de course ensemble · record '+mn(Math.max(...D.map(x=>x.tot||0))):''}`:'Invite ta partenaire depuis l’écran « Prêt ? » avant une séance, ou rejoins son invitation.'}</p>
+ <p class="small" style="margin:6px 0 0">Bonus Duo : +20 % d’XP pour chaque séance à deux (course, renfo, étirements, respiration).</p><button class="btn red full" data-go="duojoin" style="margin-top:10px">Rejoindre un duo</button></div>`;
 }
 
 /* ---------- thèmes ---------- */
@@ -1643,15 +1720,16 @@ $('#main').addEventListener('click',e=>{
  if(g&&!g.disabled){const t=g.dataset.go;
   if(t==='sess'){const i=+g.dataset.i;preStart(week(S.week).sessions[i],'course',i,S.week,g.dataset.light?'light':'')}
   else if(t==='fun')funSheet();
-  else if(t==='home')startSession(HOME,'renfo',-1);
+  else if(t==='home')soloDuo(HOME,'renfo');
   else if(t==='guide')guideSheet();
-  else if(t==='renfo')startSession(renfoSess(0),'renfo',-1);
-  else if(t==='breath')startSession(BREATH(),'resp',-1);
+  else if(t==='renfo')soloDuo(renfoSess(0),'renfo');
+  else if(t==='breath')soloDuo(BREATH(),'resp');
   else if(t==='autre')autreSheet();
-  else if(t==='renfoT')startSession(renfoSess(1),'renfo',-1);
+  else if(t==='duojoin')duoJoinSheet();
+  else if(t==='renfoT')soloDuo(renfoSess(1),'renfo');
   else if(t==='test')preStart(TEST,'course',-1,0);
   else if(t==='libre')libreSheet();
-  else startSession(STRETCH,'etirements',-1);
+  else soloDuo(STRETCH,'etirements');
   return}
  const id=e.target.closest('button')?.id;
  if(id==='force'){S.force=today();save();render()}
